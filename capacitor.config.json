@@ -1,0 +1,8 @@
+{
+  "appId": "com.example.fnosignal",
+  "appName": "FNO Signal",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}

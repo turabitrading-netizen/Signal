@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>FNO Signal Engine</title>
+  <link rel="stylesheet" href="styles.css" />
+  <!-- Lightweight Charts CDN with graceful offline table fallback -->
+  <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js" defer></script>
+</head>
+<body>
+  <header class="app-header">
+    <div>
+      <h1>FNO Signal Engine</h1>
+      <p class="subtitle">Educational & Backtesting Only &bull; No Auto-Order Execution</p>
+    </div>
+    <span id="signal-badge" class="badge badge-hold">HOLD</span>
+  </header>
+
+  <div class="disclaimer-banner">
+    <strong>Disclaimer / અસ્વીકરણ:</strong> Signals are strictly for educational and backtesting purposes only. No live orders are placed. Trading F&O involves high financial risk.
+  </div>
+
+  <div id="stale-warning" class="stale-banner hidden">
+    ⚠️ Feed stale: No live tick received recently. Showing last buffered candle.
+  </div>
+
+  <main class="container">
+    <!-- Summary KPI Strip -->
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <span class="kpi-label">Latest Close</span>
+        <span id="kpi-close" class="kpi-value">--</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">EMA Fast / Slow</span>
+        <span id="kpi-ema" class="kpi-value">-- / --</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">RSI</span>
+        <span id="kpi-rsi" class="kpi-value">--</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Total Signals</span>
+        <span id="kpi-signals" class="kpi-value">0</span>
+      </div>
+    </section>
+
+    <!-- Chart Section -->
+    <section class="card">
+      <div class="card-header">
+        <h2>Price & Signals (<span id="active-tf-label">5m</span> IST)</h2>
+        <div class="btn-row">
+          <button id="btn-sim-tick" class="btn btn-secondary btn-sm" type="button">Simulate Tick</button>
+          <button id="btn-load-sample" class="btn btn-secondary btn-sm" type="button">Load Bundled Data</button>
+        </div>
+      </div>
+      <div id="chart-container" class="chart-box"></div>
+      <div id="table-fallback" class="table-wrap hidden">
+        <p class="muted small">Offline fallback view (Lightweight Charts library unavailable).</p>
+        <table id="fallback-table">
+          <thead>
+            <tr>
+              <th>Time (IST)</th>
+              <th>O</th>
+              <th>H</th>
+              <th>L</th>
+              <th>C</th>
+              <th>EMA F/S</th>
+              <th>RSI</th>
+              <th>Signal</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Manual Indicator Settings -->
+    <section class="card">
+      <div class="card-header">
+        <h2>Manual Indicator Settings</h2>
+        <button id="btn-reset" class="btn btn-outline btn-sm" type="button">Reset to Defaults</button>
+      </div>
+      <div class="form-grid">
+        <label class="field">
+          <span>Timeframe</span>
+          <select id="set-timeframe">
+            <option value="1m">1m</option>
+            <option value="5m" selected>5m</option>
+            <option value="15m">15m</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>EMA Fast Period</span>
+          <input id="set-ema-fast" type="number" min="2" max="100" value="9" />
+        </label>
+        <label class="field">
+          <span>EMA Slow Period</span>
+          <input id="set-ema-slow" type="number" min="3" max="200" value="21" />
+        </label>
+        <label class="field">
+          <span>RSI Period</span>
+          <input id="set-rsi-period" type="number" min="2" max="50" value="14" />
+        </label>
+        <label class="field">
+          <span>RSI Buy Threshold (&le;)</span>
+          <input id="set-rsi-buy" type="number" min="1" max="99" value="45" />
+        </label>
+        <label class="field">
+          <span>RSI Sell Threshold (&ge;)</span>
+          <input id="set-rsi-sell" type="number" min="1" max="99" value="55" />
+        </label>
+      </div>
+
+      <div class="toggle-row">
+        <label class="toggle-label">
+          <input id="set-use-rsi" type="checkbox" checked />
+          <span>Enable RSI Filter</span>
+        </label>
+        <label class="toggle-label">
+          <input id="set-closed-only" type="checkbox" checked />
+          <span>Only on Closed Candle (Anti-Repaint)</span>
+        </label>
+      </div>
+
+      <button id="btn-apply" class="btn btn-primary btn-block" type="button">Apply &amp; Recalculate</button>
+    </section>
+
+    <!-- Data Import -->
+    <section class="card">
+      <div class="card-header">
+        <h2>Import External CSV / JSON OHLCV</h2>
+      </div>
+      <p class="muted small">Accepts CSV (<code>time,open,high,low,close,volume</code>) or JSON array of OHLCV objects.</p>
+      <input id="file-input" type="file" accept=".csv,.json,text/csv,application/json" />
+      <p id="import-status" class="muted small"></p>
+    </section>
+
+    <!-- Recent Signals Log -->
+    <section class="card">
+      <div class="card-header">
+        <h2>Signal History (No Duplicates per Candle)</h2>
+      </div>
+      <div class="table-wrap">
+        <table id="signals-table">
+          <thead>
+            <tr>
+              <th>Time (IST)</th>
+              <th>Signal</th>
+              <th>Price</th>
+              <th>EMA F/S</th>
+              <th>RSI</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
